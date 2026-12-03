@@ -1,0 +1,30 @@
+# Cloudflare Tunnel config for f1forhelp.dev
+#
+# This folder lives in the PARENT repo and is mounted into the cloudflared
+# container at /etc/cloudflared (read-only) by ../docker-compose.yml.
+#
+# The credentials file named below must sit next to this file. It is a secret
+# and is excluded by the parent repo's .gitignore - never commit it.
+
+tunnel: 477cf2e0-4db4-494f-aafe-e70e7a680ef5
+credentials-file: /etc/cloudflared/477cf2e0-4db4-494f-aafe-e70e7a680ef5.json
+
+ingress:
+  # The hostnames are matched in order, so the catch-all must stay last.
+  #
+  # Each "service" address uses the compose SERVICE NAME as the hostname. That
+  # works because the parent compose file pulls both repos into one Compose
+  # project, so every container sits on the same Docker network and resolves
+  # the others by service name. The port is the port INSIDE the container
+  # (8000 for both), not the host port.
+
+  # api.f1forhelp.dev -> the "api" service in api.f1forhelp.dev/
+  - hostname: api.f1forhelp.dev
+    service: http://api:8000
+
+  # music.f1forhelp.dev -> the "music-server" service in music.f1forhelp.dev/
+  - hostname: music.f1forhelp.dev
+    service: http://music-server:8000
+
+  # Anything else that reaches this tunnel gets a 404.
+  - service: http_status:404

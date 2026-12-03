@@ -1,0 +1,17 @@
+# The service folders are their own git repositories, each with its own history
+# and remote. This parent repo deliberately does NOT track them: it tracks only
+# the compose file that ties them together, plus the tunnel config below.
+#
+# Clone them into this folder by hand:
+#   git clone <api repo url>    api.f1forhelp.dev
+#   git clone <music repo url>  music.f1forhelp.dev
+api.f1forhelp.dev/
+music.f1forhelp.dev/
+
+# The tunnel's credentials file is a secret and must never be committed.
+# config.yml itself is safe to track, so it is un-ignored on the second line.
+cloudflared/*
+!cloudflared/config.yml
+
+# Local environment overrides, if any are ever added here.
+.env

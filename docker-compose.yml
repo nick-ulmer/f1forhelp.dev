@@ -1,0 +1,65 @@
+# =============================================================================
+# f1forhelp.dev / docker-compose.yml   (the parent compose file)
+# =============================================================================
+# This is the file to run in production. It does two things:
+#
+#   1. pulls in the compose file that already lives inside each service's own
+#      repository, using the "include" key
+#   2. adds the cloudflared tunnel that publishes all of those services
+#
+# Start everything:
+#
+#   docker compose up -d --build
+#
+# Why "include" instead of re-declaring the services here:
+#   Relative paths inside an included compose file are resolved against THAT
+#   file's own folder, not against this one. So "build: ." still means the
+#   service's own folder, "./data/music" still means the music repo's data
+#   folder, and each repo's own .env file is still the one that gets read.
+#   Neither child repo has to know this parent file exists, and both still work
+#   on their own with a plain `docker compose up` in their own folder (just
+#   without a tunnel, which is what you want for local testing anyway).
+#
+# Everything pulled in by "include" is merged into THIS project, so all of the
+# containers share one network and can reach each other by service name. That
+# is how cloudflared below reaches "api" and "music-server".
+#
+# Note: the api service sets a fixed container_name, so run EITHER this parent
+# file OR the api repo on its own - not both at once, or the second one fails
+# with a name clash.
+# =============================================================================
+
+# Project name for everything started from here. Compose cannot use a folder
+# name containing dots, so it is set explicitly.
+name: f1forhelp-dev
+
+include:
+  # The API service for api.f1forhelp.dev
+  - api.f1forhelp.dev/docker-compose.yml
+
+  # The music server for music.f1forhelp.dev
+  - music.f1forhelp.dev/docker-compose.yml
+
+services:
+  # The single Cloudflare tunnel that publishes every hostname. It lives here,
+  # in the parent, because it serves both repos and belongs to neither.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: f1forhelp-cloudflared
+
+    # Runs the tunnel named in the config file below.
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+
+    # The tunnel's config.yml and its credentials JSON file. Read-only: the
+    # container never needs to change them. This folder is ./cloudflared NEXT
+    # TO THIS FILE, so the config moves out of the api repo and into this one.
+    volumes:
+      - ./cloudflared:/etc/cloudflared:ro
+
+    # Wait for the services it fronts to be created first. This works across
+    # "include" because those services are part of this same project.
+    depends_on:
+      - api
+      - music-server
+
+    restart: unless-stopped
